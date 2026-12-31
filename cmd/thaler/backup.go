@@ -118,8 +118,9 @@ not a Thaler database or made by a newer version is refused with nothing changed
 The database it replaces is never deleted: it is moved to backups/replaced next to
 the database, and running "thaler cli restore" on that file undoes the restore.
 
-Close every other Thaler before restoring. A backup from an older version is
-upgraded, after a copy of it, the next time Thaler starts.`,
+While another Thaler has the database open, the restore is refused with nothing
+changed: close that one first. A backup from an older version is upgraded, after
+a copy of it, the next time Thaler starts.`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// Not a.service(): restoring has to work when the database in place is

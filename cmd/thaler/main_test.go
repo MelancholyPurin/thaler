@@ -46,13 +46,13 @@ func fixedNow() time.Time { return time.Date(2026, 10, 22, 12, 0, 0, 0, time.UTC
 // runApp executes the command tree with args against a temporary database.
 func runApp(t *testing.T, a *app, db string, args ...string) (string, error) {
 	t.Helper()
-	t.Cleanup(a.close)
 	root := newRoot(a)
 	var out bytes.Buffer
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetArgs(append([]string{"--db", db, "--config", filepath.Join(t.TempDir(), "none.toml")}, args...))
 	err := root.Execute()
+	a.close() // as main does: a command that has finished holds the database no longer
 	return out.String(), err
 }
 
