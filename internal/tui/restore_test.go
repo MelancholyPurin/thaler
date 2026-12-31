@@ -127,7 +127,7 @@ var (
 	// two restores fall in the same second. Which of the two happens depends on the
 	// clock, so tests see neither.
 	replacedName = regexp.MustCompile(`thaler-\d{8}-\d{6}-replaced(-\d+)?`)
-	sideFile     = regexp.MustCompile(`-(wal|shm)$`)
+	sideFile     = regexp.MustCompile(`(-wal|-shm|\.lock)$`)
 )
 
 func Test_Update_restore(t *testing.T) {
@@ -138,7 +138,7 @@ func Test_Update_restore(t *testing.T) {
 		Err      string
 		Status   string
 		Ledger   []string // the transactions in the database the interface is using
-		Files    []string // under the folder, except the files SQLite keeps beside an open database
+		Files    []string // under the folder, except the files SQLite keeps beside an open database and its lock file
 	}
 	kino := []string{"2026-10-03 Kino | Assets:Bank -12.00 | Expenses:Fun 12.00"}
 	paid := func(payee string) []string {
