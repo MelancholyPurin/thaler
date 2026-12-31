@@ -183,6 +183,16 @@ if command -v tmux >/dev/null 2>&1; then
 		fail "the interface did not show its panels: $shown"
 		;;
 	esac
+	# A restore while the interface has the database open would move the database
+	# from under it; it is refused, and the database is left as it was.
+	snapshot "$new" "$db" >"$work/open-before"
+	if refused="$(th "$new" "$db" cli restore "$plain" 2>&1)"; then
+		tmux kill-session -t "$session" 2>/dev/null || true
+		fail "a restore went ahead while the interface had the database open"
+	fi
+	printf '%s\n' "$refused" | has "is open in another Thaler" || fail "the refused restore did not say why: $refused"
+	snapshot "$new" "$db" >"$work/open-after"
+	same "a refused restore changed the database" "$work/open-before" "$work/open-after"
 	tmux send-keys -t "$session" q
 	for _ in $(seq 1 50); do
 		[ -f "$work/tui-exit" ] && break
@@ -190,7 +200,7 @@ if command -v tmux >/dev/null 2>&1; then
 	done
 	tmux kill-session -t "$session" 2>/dev/null || true
 	[ "$(cat "$work/tui-exit" 2>/dev/null || echo missing)" = "0" ] || fail "the interface did not quit cleanly on q"
-	ok "the interface opens, shows its panels and quits on q"
+	ok "the interface opens, shows its panels and quits on q, and a restore meanwhile is refused"
 else
 	echo "skip the interface (tmux is not installed)"
 fi
