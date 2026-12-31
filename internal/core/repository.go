@@ -32,7 +32,8 @@ const nowSQL = `strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
 
 type repository struct {
 	db   *sql.DB
-	path string // ":memory:" or the database file
+	path string   // ":memory:" or the database file
+	lock *os.File // the shared lock on the database's lock file (lock.go); nil in memory
 
 	// migrationBackup is the copy made before upgrading the schema while opening,
 	// or "" when none was needed.
@@ -54,8 +55,14 @@ type queries struct {
 
 // openRepository opens (creating if needed) the database at path and applies
 // pending migrations. Use ":memory:" for a throwaway database in tests.
-func openRepository(ctx context.Context, path string) (*repository, error) {
+func openRepository(ctx context.Context, path string) (_ *repository, err error) {
 	var dsn string
+	var lock *os.File
+	defer func() {
+		if err != nil && lock != nil {
+			lock.Close()
+		}
+	}()
 	if path == ":memory:" {
 		dsn = "file::memory:?_pragma=foreign_keys(1)"
 	} else {
@@ -64,6 +71,10 @@ func openRepository(ctx context.Context, path string) (*repository, error) {
 		}
 		// The directory is private: it holds financial data.
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			return nil, err
+		}
+		// Before anything reads the file: a restore may be swapping it.
+		if lock, err = lockShared(path); err != nil {
 			return nil, err
 		}
 		if err := makePrivate(path); err != nil {
@@ -80,7 +91,7 @@ func openRepository(ctx context.Context, path string) (*repository, error) {
 		db.Close()
 		return nil, fmt.Errorf("%w: %w", coded.New("opening", map[string]any{"Path": path}), err)
 	}
-	r := &repository{db: db, path: path}
+	r := &repository{db: db, path: path, lock: lock}
 	if err := r.migrate(ctx); err != nil {
 		db.Close()
 		return nil, err
@@ -112,7 +123,16 @@ func makePrivate(path string) error {
 	return nil
 }
 
-func (r *repository) close() error { return r.db.Close() }
+// close releases the database, and then its lock: a restore may go ahead once nothing
+// of this one is left open.
+func (r *repository) close() error {
+	err := r.db.Close()
+	if r.lock != nil {
+		err = errors.Join(err, r.lock.Close())
+		r.lock = nil
+	}
+	return err
+}
 
 // queries returns statements that run directly on the pool, for reads.
 func (r *repository) queries() queries { return queries{r.db} }

@@ -74,7 +74,9 @@ func BackupIsEncrypted(path string) (bool, error) {
 // is the new one put in its place. If any step fails, what was moved is moved
 // back. Restoring the file that was set aside undoes a restore.
 //
-// Nothing else may be using the database: close every other Thaler first.
+// Nothing else may be using the database: while any other Thaler has it open, the
+// restore is refused with nothing changed (see lock.go), since that Thaler would go on
+// writing to the database that was set aside.
 func RestoreBackup(ctx context.Context, src, dbPath, passphrase string) (RestoreResult, error) {
 	var res RestoreResult
 	if dbPath == ":memory:" || strings.ContainsAny(dbPath, "?#") {
@@ -102,6 +104,11 @@ func RestoreBackup(ctx context.Context, src, dbPath, passphrase string) (Restore
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return res, err
 	}
+	lock, err := lockAlone(dbPath)
+	if err != nil {
+		return res, err
+	}
+	defer lock.Close() // after the staged copy is in place or gone
 	staged, err := os.CreateTemp(dir, ".thaler-restore-*.db")
 	if err != nil {
 		return res, err
