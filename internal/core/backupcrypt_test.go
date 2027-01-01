@@ -143,7 +143,7 @@ func withoutFile(files []string, name string) []string {
 }
 
 // filesBelow lists the files below dir, relative to it. The database's own
-// write-ahead files are left out.
+// write-ahead files and its lock file (lock.go) are left out.
 func filesBelow(t *testing.T, dir string) []string {
 	t.Helper()
 	var out []string
@@ -152,7 +152,7 @@ func filesBelow(t *testing.T, dir string) []string {
 			return err
 		}
 		rel, _ := filepath.Rel(dir, p)
-		if !strings.HasSuffix(rel, "-wal") && !strings.HasSuffix(rel, "-shm") {
+		if !strings.HasSuffix(rel, "-wal") && !strings.HasSuffix(rel, "-shm") && !strings.HasSuffix(rel, ".lock") {
 			out = append(out, rel)
 		}
 		return nil

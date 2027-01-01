@@ -316,9 +316,10 @@ func Test_swapDatabase(t *testing.T) {
 		HoldsResult bool // the app closes the service it returned
 	}
 	tcs := []struct {
-		name string
-		src  string // "backup" is a backup made before the second account was added
-		want observed
+		name   string
+		src    string // "backup" is a backup made before the second account was added
+		others int    // other Thalers that have the database open
+		want   observed
 	}{
 		{
 			name: "a backup replaces the database", src: "backup",
@@ -327,6 +328,10 @@ func Test_swapDatabase(t *testing.T) {
 		{
 			name: "a file that is not there is refused and the old database is open again", src: "{dir}/nothing.db",
 			want: observed{Accounts: []string{"Assets:Bank", "Assets:Cash"}, Err: "{dir}/nothing.db does not exist", HoldsResult: true},
+		},
+		{
+			name: "another Thaler has the database open: refused, and the old database is open again", src: "backup", others: 1,
+			want: observed{Accounts: []string{"Assets:Bank", "Assets:Cash"}, Err: "the database {dir}/t.db is open in another Thaler: close it there first; nothing was changed", HoldsResult: true},
 		},
 	}
 	for _, tc := range tcs {
@@ -351,6 +356,13 @@ func Test_swapDatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 			src := strings.ReplaceAll(strings.Replace(tc.src, "backup", backup, 1), "{dir}", dir)
+			for range tc.others {
+				other := &app{dbFlag: db, notice: io.Discard}
+				t.Cleanup(other.close)
+				if _, err := other.service(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
 
 			// when
 			got, _, swapErr := a.swapDatabase(t.Context(), src, "")

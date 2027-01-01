@@ -268,7 +268,8 @@ func Test_RestoreBackup(t *testing.T) {
 				got.WasKept = accountNames(t, res.Replaced)
 			}
 			for _, f := range everythingBelow(t, dir) {
-				if f != "thaler.db" && !strings.HasPrefix(f, "backups"+string(filepath.Separator)) {
+				// The lock file stays: it is never removed (lock.go).
+				if f != "thaler.db" && f != "thaler.db.lock" && !strings.HasPrefix(f, "backups"+string(filepath.Separator)) {
 					got.Leftovers = append(got.Leftovers, f)
 				}
 			}
